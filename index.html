@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Apollo 11: Mobile Mission</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;700&family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --space-black: #010204;
+            --moon-white: #f0f0f2;
+        }
+
+        body {
+            background-color: var(--space-black);
+            color: var(--moon-white);
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+            margin: 0;
+            -webkit-font-smoothing: antialiased;
+            /* Prevents blue highlight on tap for mobile */
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
+        }
+
+        #custom-cursor {
+            width: 24px;
+            height: 24px;
+            border: 1px solid rgba(255,255,255,0.4);
+            border-radius: 50%;
+            position: fixed;
+            pointer-events: none;
+            z-index: 9999;
+            display: none; /* Hidden by default, shown if mouse detected */
+        }
+
+        @media (pointer: fine) {
+            #custom-cursor { display: flex; }
+            body { cursor: none; }
+        }
+
+        .stars-canvas {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        /* RESPONSIVE ROCKET */
+        .saturn-v {
+            width: 60px;
+            height: 400px;
+            position: relative;
+            transform-style: preserve-3d;
+        }
+
+        @media (min-width: 768px) {
+            .saturn-v { width: 70px; height: 440px; }
+        }
+
+        .stage {
+            position: absolute;
+            width: 100%;
+            background: linear-gradient(90deg, #999 0%, #eee 50%, #888 100%);
+            border-bottom: 2px solid #333;
+        }
+
+        .s-ic { height: 40%; bottom: 0; z-index: 5; }
+        .s-ii { height: 25%; bottom: 40%; z-index: 4; }
+        .s-ivb { height: 18%; bottom: 65%; z-index: 3; }
+        
+        .csm-lem { 
+            height: 15%; 
+            bottom: 83%; 
+            width: 100%;
+            background: #ddd;
+            clip-path: polygon(20% 0%, 80% 0%, 100% 100%, 0% 100%);
+            z-index: 2;
+        }
+
+        .usa-mark {
+            position: absolute;
+            top: 40%;
+            width: 100%;
+            text-align: center;
+            font-size: 8px;
+            font-weight: 900;
+            color: #000;
+            writing-mode: vertical-rl;
+            text-orientation: upright;
+            opacity: 0.7;
+        }
+
+        .engine-fire {
+            position: absolute;
+            bottom: -30%;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 140%;
+            height: 50%;
+            background: radial-gradient(ellipse at top, #fff 0%, #ffdf00 30%, #ff4500 60%, transparent 80%);
+            filter: blur(15px);
+            mix-blend-mode: screen;
+            opacity: 0;
+        }
+
+        .launch-container { height: 500vh; position: relative; z-index: 10; }
+
+        #fixed-viewport { 
+            position: sticky; top: 0; height: 100vh; 
+            display: flex; align-items: center; justify-content: center; 
+            overflow: hidden;
+        }
+
+        #archive-section { 
+            position: relative;
+            height: 4000px; /* Taller for mobile scrolling */
+        }
+
+        .floating-data {
+            position: absolute; 
+            padding: 1.25rem; 
+            width: 90vw;
+            max-width: 340px;
+            will-change: transform; 
+            z-index: 20;
+        }
+
+        .hud-line { font-family: monospace; color: #00ff00; font-size: 10px; text-transform: uppercase; }
+    </style>
+</head>
+<body>
+
+    <div id="custom-cursor"></div>
+    <canvas id="stars" class="stars-canvas"></canvas>
+
+    <nav class="fixed w-full z-50 px-4 md:px-8 py-4 flex justify-between items-center bg-black/40 backdrop-blur-xl border-b border-white/5">
+        <div class="flex items-center space-x-2">
+            <div class="w-2 h-2 bg-red-600 rounded-full animate-pulse shadow-[0_0_8px_#dc2626]"></div>
+            <span class="font-space font-bold tracking-[0.2em] text-[10px] uppercase">NASA | APOLLO</span>
+        </div>
+        <div class="hud-line text-[8px] opacity-70">TOUCH_SCATTER: ACTIVE</div>
+    </nav>
+
+    <section class="launch-container">
+        <div id="fixed-viewport">
+            <div class="absolute inset-0 bg-gradient-to-b from-transparent to-black z-10 pointer-events-none"></div>
+            
+            <div id="intro-title" class="absolute z-20 text-center px-4">
+                <h1 class="text-6xl md:text-[12rem] font-bold font-space tracking-tighter opacity-10">APOLLO</h1>
+                <p class="text-red-500 tracking-[0.5em] md:tracking-[1em] uppercase text-[9px] font-bold mt-4">Swipe up to launch</p>
+            </div>
+
+            <div id="rocket-stage-wrapper" class="relative z-20 translate-y-[30vh]">
+                <div class="saturn-v">
+                    <div class="csm-lem"></div>
+                    <div class="stage s-ivb" id="stage-3"></div>
+                    <div class="stage s-ii" id="stage-2">
+                        <div class="usa-mark">USA</div>
+                    </div>
+                    <div class="stage s-ic" id="stage-1">
+                        <div class="usa-mark" style="top: 20%">UNITED STATES</div>
+                        <div class="absolute -left-4 bottom-0 w-4 h-12 bg-gray-500" style="clip-path: polygon(100% 0, 100% 100%, 0 100%);"></div>
+                        <div class="absolute -right-4 bottom-0 w-4 h-12 bg-gray-500" style="clip-path: polygon(0 0, 0 100%, 100% 100%);"></div>
+                    </div>
+                    <div id="main-engines" class="engine-fire"></div>
+                </div>
+            </div>
+
+            <div id="launch-base" class="absolute bottom-0 w-full h-[10vh] bg-zinc-900 border-t-2 border-zinc-800 z-10"></div>
+        </div>
+    </section>
+
+    <main class="relative z-30">
+        <div class="h-48 bg-gradient-to-b from-black to-transparent"></div>
+        
+        <section id="archive-section">
+            <div class="floating-data glass-card rounded-xl">
+                <span class="hud-line text-blue-400">NODE_01</span>
+                <h3 class="text-lg font-bold mt-2 font-space">THE GIANT</h3>
+                <p class="text-xs text-gray-400 mt-1">The Saturn V remains the most powerful rocket ever flown, producing 7.6 million lbs of thrust.</p>
+            </div>
+
+            <div class="floating-data glass-card rounded-xl">
+                <span class="hud-line text-blue-400">NODE_02</span>
+                <h3 class="text-lg font-bold mt-2 font-space">HEAT SHIELD</h3>
+                <p class="text-xs text-gray-400 mt-1">Protected astronauts from 2,700°C temperatures during the atmospheric re-entry.</p>
+            </div>
+
+            <div class="floating-data glass-card rounded-xl">
+                <span class="hud-line text-blue-400">NODE_03</span>
+                <h3 class="text-lg font-bold mt-2 font-space">ORBIT</h3>
+                <p class="text-xs text-gray-400 mt-1">Michael Collins orbited in total silence while Neil and Buzz walked on the surface.</p>
+            </div>
+
+            <div class="floating-data glass-card rounded-xl">
+                <span class="hud-line text-blue-400">NODE_04</span>
+                <h3 class="text-lg font-bold mt-2 font-space">FUEL</h3>
+                <p class="text-xs text-gray-400 mt-1">The rocket was 85% propellant by weight. It burned 15 tons of fuel every single second.</p>
+            </div>
+
+            <div class="floating-data glass-card rounded-xl">
+                <span class="hud-line text-blue-400">NODE_05</span>
+                <h3 class="text-lg font-bold mt-2 font-space">COMPUTER</h3>
+                <p class="text-xs text-gray-400 mt-1">Software was hand-sewn into "rope memory" to ensure it couldn't be corrupted.</p>
+            </div>
+
+            <div class="floating-data glass-card rounded-xl">
+                <span class="hud-line text-blue-400">NODE_06</span>
+                <h3 class="text-lg font-bold mt-2 font-space">SPLASHDOWN</h3>
+                <p class="text-xs text-gray-400 mt-1">Coming home at 25,000 mph, the capsule landed precisely in the Pacific Ocean.</p>
+            </div>
+        </section>
+    </main>
+
+    <footer class="py-20 text-center bg-black opacity-30 hud-line tracking-[1em] text-[8px]">
+        MISSION COMPLETE // 1969
+    </footer>
+
+    <script>
+        const state = {
+            input: { x: -1000, y: -1000 }, // Works for mouse or touch
+            stars: [],
+            archiveItems: [],
+            w: window.innerWidth,
+            h: window.innerHeight
+        };
+
+        document.addEventListener('DOMContentLoaded', () => {
+            gsap.registerPlugin(ScrollTrigger);
+            
+            // Unified Input Handling (Touch + Mouse)
+            const handleInput = (x, y) => {
+                state.input.x = x;
+                state.input.y = y;
+                gsap.to('#custom-cursor', { x: x - 12, y: y - 12, duration: 0.1 });
+            };
+
+            window.addEventListener('mousemove', e => handleInput(e.clientX, e.clientY));
+            window.addEventListener('touchstart', e => handleInput(e.touches[0].clientX, e.touches[0].clientY), {passive: true});
+            window.addEventListener('touchmove', e => handleInput(e.touches[0].clientX, e.touches[0].clientY), {passive: true});
+
+            initStars();
+            initLaunchTimeline();
+            initArchivePhysics();
+            requestAnimationFrame(tick);
+        });
+
+        function initStars() {
+            const canvas = document.getElementById('stars');
+            canvas.width = state.w; canvas.height = state.h;
+            state.stars = Array.from({length: state.w < 768 ? 200 : 450}, () => {
+                const x = Math.random() * state.w;
+                const y = Math.random() * state.h;
+                return {
+                    x, y, bx: x, by: y,
+                    size: Math.random() * 1.5 + 0.2,
+                    opacity: Math.random() * 0.8 + 0.2,
+                    vx: (Math.random() - 0.5) * 0.15,
+                    vy: (Math.random() - 0.5) * 0.15,
+                    scatterX: 0, scatterY: 0
+                };
+            });
+        }
+
+        function initLaunchTimeline() {
+            const tl = gsap.timeline({
+                scrollTrigger: {
+                    trigger: ".launch-container",
+                    start: "top top",
+                    end: "bottom bottom",
+                    scrub: 0.5,
+                    invalidateOnRefresh: true
+                }
+            });
+
+            tl.to("#intro-title", { opacity: 0, y: -50, duration: 1 });
+            tl.to("#main-engines", { opacity: 1, scaleY: 1.5, duration: 0.5 }, 0.2);
+            tl.to("#rocket-stage-wrapper", { y: "-150vh", duration: 10, ease: "power2.in" }, 0.5);
+            tl.to("#launch-base", { y: "100vh", duration: 4 }, 0.5);
+            tl.to("#stage-1", { y: "100vh", rotation: 30, opacity: 0, duration: 3 }, 4);
+            tl.to("#stage-2", { y: "100vh", rotation: -20, opacity: 0, duration: 3 }, 7);
+        }
+
+        function initArchivePhysics() {
+            const items = document.querySelectorAll('.floating-data');
+            const isMobile = state.w < 768;
+            
+            state.archiveItems = Array.from(items).map((el, i) => {
+                const baseX = isMobile ? (state.w * 0.05) : (i % 2 === 0 ? state.w * 0.1 : state.w * 0.6);
+                const baseY = 300 + (i * (isMobile ? 550 : 500));
+                return {
+                    el, x: baseX, y: baseY, bx: baseX, by: baseY,
+                    vx: (Math.random()-0.5) * 0.3, vy: (Math.random()-0.5) * 0.3,
+                    offX: 0, offY: 0
+                };
+            });
+        }
+
+        function tick() {
+            const ctx = document.getElementById('stars').getContext('2d', {alpha: false});
+            ctx.fillStyle = '#010204';
+            ctx.fillRect(0,0,state.w,state.h);
+            
+            ctx.fillStyle = '#fff';
+            state.stars.forEach(s => {
+                s.bx += s.vx; s.by += s.vy;
+                if (s.bx < 0) s.bx = state.w; if (s.bx > state.w) s.bx = 0;
+                if (s.by < 0) s.by = state.h; if (s.by > state.h) s.by = 0;
+
+                let dx = state.input.x - s.x;
+                let dy = state.input.y - s.y;
+                let dist = Math.sqrt(dx*dx + dy*dy);
+                const range = state.w < 768 ? 80 : 150;
+
+                if(dist < range) {
+                    let force = (range - dist) / range;
+                    s.scatterX -= (dx / dist) * force * (state.w < 768 ? 10 : 20);
+                    s.scatterY -= (dy / dist) * force * (state.w < 768 ? 10 : 20);
+                }
+                
+                s.scatterX *= 0.92; s.scatterY *= 0.92;
+                s.x = s.bx + s.scatterX; s.y = s.by + s.scatterY;
+
+                ctx.globalAlpha = s.opacity;
+                ctx.beginPath(); ctx.arc(s.x, s.y, s.size, 0, Math.PI*2); ctx.fill();
+            });
+
+            const rect = document.getElementById('archive-section').getBoundingClientRect();
+            if(rect.top < state.h && rect.bottom > 0) {
+                state.archiveItems.forEach(item => {
+                    item.bx += item.vx; item.by += item.vy;
+                    let dx = state.input.x - (item.x + (state.w < 768 ? 150 : 170));
+                    let dy = (state.input.y - rect.top) - (item.y + 100);
+                    let d = Math.sqrt(dx*dx + dy*dy);
+
+                    if(d < 250) {
+                        let f = (250 - d) / 250;
+                        item.offX -= (dx / d) * f * 10;
+                        item.offY -= (dy / d) * f * 10;
+                    }
+                    item.offX *= 0.95; item.offY *= 0.95;
+                    item.x = item.bx + item.offX; item.y = item.by + item.offY;
+                    item.el.style.transform = `translate3d(${item.x}px, ${item.y}px, 0)`;
+                });
+            }
+            requestAnimationFrame(tick);
+        }
+
+        window.addEventListener('resize', () => {
+            state.w = window.innerWidth; state.h = window.innerHeight;
+            document.getElementById('stars').width = state.w;
+            document.getElementById('stars').height = state.h;
+            initArchivePhysics();
+        });
+    </script>
+</body>
+</html>
